@@ -313,14 +313,19 @@ class _QuickSheetState extends State<_QuickSheet> {
     final its = [for (final c in ch) ...c.$3];
     final kcal = its.fold<double>(0, (s, i) => s + i.kcal);
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: SafeArea(
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * 0.75,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const TabBar(tabs: [Tab(text: 'Owoce'), Tab(text: 'Ciasta'), Tab(text: 'Kanapki'), Tab(text: 'Wędliny')]),
+            const TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [Tab(text: 'Ostatnie'), Tab(text: 'Owoce'), Tab(text: 'Ciasta'), Tab(text: 'Kanapki'), Tab(text: 'Wędliny')],
+            ),
             Expanded(
               child: TabBarView(children: [
+                _recent(cs),
                 _grid(0, cs),
                 _grid(1, cs),
                 _sandwiches(cs),
@@ -357,6 +362,52 @@ class _QuickSheetState extends State<_QuickSheet> {
         ),
       ),
     );
+  }
+
+  /// Ostatnie posiłki (3 dni) – stuknięcie dodaje to samo jeszcze raz, teraz.
+  Widget _recent(ColorScheme cs) {
+    final day = DateTime.tryParse(widget.date) ?? DateTime.now();
+    final from = isoDate(day.subtract(const Duration(days: 3)));
+    final seen = <String>{};
+    final list = [
+      for (final m in app.meals.reversed)
+        if (m.date.compareTo(from) >= 0 && m.date.compareTo(widget.date) <= 0 && m.items.isNotEmpty && seen.add(m.name.toLowerCase())) m,
+    ].take(20).toList();
+    if (list.isEmpty) {
+      return Center(
+          child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('Brak posiłków z ostatnich 3 dni.', style: TextStyle(color: cs.onSurfaceVariant))));
+    }
+    String when(Meal m) {
+      final d = DateTime.tryParse(m.date);
+      if (d == null) return m.time;
+      final diff = day.difference(d).inDays;
+      return '${diff == 0 ? 'dziś' : diff == 1 ? 'wczoraj' : '$diff dni temu'} ${m.time}';
+    }
+
+    return ListView(padding: const EdgeInsets.symmetric(vertical: 4), children: [
+      for (final m in list)
+        ListTile(
+          dense: true,
+          title: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${m.type} · ${when(m)} · ${m.total.kcal.round()} kcal'),
+          trailing: FilledButton.tonal(
+            onPressed: busy
+                ? null
+                : () async {
+                    setState(() => busy = true);
+                    final nav = Navigator.of(context);
+                    final ctx = nav.context;
+                    final x = await app.addMealFrom(name: m.name, items: m.items, type: userType ?? m.type, date: widget.date, time: time);
+                    if (!mounted) return;
+                    nav.pop();
+                    toast(ctx, 'Dodano jeszcze raz: ${x.name}');
+                  },
+            child: const Text('Jeszcze raz'),
+          ),
+        ),
+    ]);
   }
 
   Widget _grid(int cat, ColorScheme cs) {

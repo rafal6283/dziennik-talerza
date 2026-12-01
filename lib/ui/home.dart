@@ -138,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
                   FloatingActionButton.small(
                     heroTag: 'szybko',
-                    tooltip: 'Szybko: owoce, ciasta, kanapki, wędliny',
+                    tooltip: 'Szybko: ostatnie posiłki, owoce, ciasta, kanapki, wędliny',
                     onPressed: () => showQuickSheet(context, day),
                     child: const Icon(Icons.bolt),
                   ),
